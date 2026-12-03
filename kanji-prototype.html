@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hourly Kanji Prototype</title>
+<style>
+  :root{
+    --bg:#F7F7F5;--card:#FFFFFF;--border:#E5E5E0;--orange:#EA580C;--terracotta:#9A3412;--ink:#141413;--muted:#6B7280;--tint:#FFF7ED;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  body{min-height:100vh;display:grid;place-items:center;background:#e8e5df;font-family:Inter,ui-sans-serif,system-ui,-apple-system,sans-serif;color:var(--ink)}
+  .phone{width:390px;height:844px;background:var(--bg);border-radius:36px;box-shadow:0 24px 80px rgba(20,20,19,.18);overflow:hidden;position:relative;border:8px solid #111}
+  .screen{position:absolute;inset:0;padding:28px 20px 24px;display:flex;flex-direction:column;opacity:0;pointer-events:none;transform:translateX(28px);transition:transform .3s ease-out,opacity .3s ease-out;overflow:auto}
+  .screen.active{opacity:1;pointer-events:auto;transform:translateX(0)}
+  .screen.exit-left{opacity:0;transform:translateX(-28px)}
+  .screen.from-bottom{transform:translateY(40px) scale(.98)}
+  .screen.from-bottom.active{transform:translateY(0) scale(1);transition:transform .42s cubic-bezier(.2,.9,.2,1),opacity .3s ease-out}
+  h1{font-size:32px;line-height:1.1;letter-spacing:-.02em}
+  h2{font-size:22px;line-height:1.2;letter-spacing:-.01em}
+  .sub{color:var(--muted);font-size:14px;line-height:1.5}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:20px;padding:20px}
+  .btn{height:52px;border:none;border-radius:12px;background:var(--orange);color:#fff;font-size:15px;font-weight:700;width:100%;cursor:pointer;transition:transform .15s ease,filter .15s ease}
+  .btn:active{transform:scale(.985);filter:brightness(.96)}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:24px}
+  .badge{background:var(--tint);color:var(--terracotta);font-size:11px;font-weight:700;padding:8px 12px;border-radius:999px}
+  .back{font-size:14px;color:var(--muted);background:none;border:none;cursor:pointer;padding:8px 0}
+  .spacer{flex:1}
+  /* onboarding */
+  .center{align-items:center;text-align:center}
+  .app-icon{width:72px;height:72px;border-radius:20px;background:linear-gradient(180deg,#ff7a2f,#EA580C);display:grid;place-items:center;color:#fff;font-size:32px;font-weight:800;margin:96px 0 24px;box-shadow:0 12px 30px rgba(234,88,12,.28)}
+  .pills{display:flex;gap:8px;justify-content:center;margin:28px 0 0;flex-wrap:wrap}
+  .pill{padding:10px 14px;border-radius:10px;border:1px solid var(--border);background:#fff;font-size:12px;font-weight:600;cursor:pointer;transition:all .25s cubic-bezier(.2,.9,.2,1)}
+  .pill.active{background:var(--terracotta);color:#fff;border-color:var(--terracotta);transform:scale(1.02)}
+  /* home */
+  .kanji-big{font-size:56px;font-weight:800;line-height:1;margin:8px 0 6px}
+  .furigana{color:var(--orange);font-size:15px;font-weight:700}
+  .meaning{font-size:18px;font-weight:600;margin-bottom:16px}
+  .reading-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:16px}
+  .reading{background:#F7F7F5;border-radius:12px;padding:12px}
+  .reading .label{font-size:10px;font-weight:800;color:var(--terracotta);letter-spacing:.04em;margin-bottom:6px}
+  .reading .val{font-size:13px;font-weight:500}
+  .countdown{font-size:12px;color:var(--muted);padding-top:14px;border-top:1px solid var(--border)}
+  .action-card{display:flex;align-items:center;justify-content:space-between;cursor:pointer;margin-top:16px}
+  .action-card .title{font-size:14px;font-weight:600}
+  .action-card .right{color:var(--muted);font-size:18px}
+  /* settings */
+  .section-title{font-size:15px;font-weight:700;margin:8px 0 12px}
+  .interval-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:24px}
+  .interval{padding:14px;border-radius:12px;border:1px solid var(--border);background:#fff;font-size:14px;font-weight:600;text-align:center;cursor:pointer;transition:all .28s cubic-bezier(.2,.9,.2,1)}
+  .interval.active{background:var(--tint);border-color:var(--terracotta);color:var(--terracotta);box-shadow:inset 0 0 0 1px var(--terracotta)}
+  .toggle-row{display:flex;align-items:center;justify-content:space-between;padding:16px 0;border-bottom:1px solid var(--border);font-size:14px;font-weight:500}
+  .toggle-row:last-child{border-bottom:none;padding-bottom:0}
+  .toggle-row:first-of-type{padding-top:0}
+  .switch{width:44px;height:26px;background:#D1D5DB;border-radius:13px;position:relative;cursor:pointer;transition:background .2s ease;flex:0 0 44px}
+  .switch::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;background:#fff;border-radius:50%;box-shadow:0 1px 3px rgba(0,0,0,.2);transition:transform .22s cubic-bezier(.2,.9,.2,1)}
+  .switch.on{background:var(--orange)}
+  .switch.on::after{transform:translateX(18px)}
+  /* lockscreen */
+  .lock{background:#18181B;color:#fff;padding:0}
+  .lock.active{transform:none}
+  .lock-bg{position:absolute;inset:0;background:radial-gradient(circle at 50% 45%, rgba(154,52,18,.22), transparent 42%), #18181B}
+  .lock-content{position:relative;z-index:1;height:100%;display:flex;flex-direction:column;padding:20px 28px 28px}
+  .status{display:flex;justify-content:space-between;font-size:13px;font-weight:600;opacity:.9;margin-bottom:56px}
+  .date{text-align:center;color:#D6D3D1;font-size:17px;font-weight:500}
+  .clock{text-align:center;font-size:88px;font-weight:700;line-height:1;margin:8px 0 0;letter-spacing:-.03em}
+  .widget{margin-top:120px;display:flex;gap:16px;align-items:flex-start}
+  .w-kanji{font-size:72px;font-weight:800;line-height:1}
+  .w-stack{padding-top:4px}
+  .w-furigana{color:var(--orange);font-size:16px;font-weight:700;margin-bottom:6px}
+  .w-meaning{font-size:20px;font-weight:700;margin-bottom:6px}
+  .w-on{font-size:14px;color:#FDBA74;margin-bottom:4px}
+  .w-kun{font-size:14px;color:#E7E5E4}
+  .lock-back{margin-top:auto;align-self:center;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.14);color:#fff;padding:12px 18px;border-radius:999px;font-size:13px;font-weight:600;cursor:pointer;backdrop-filter:blur(8px)}
+  .home-ind{width:134px;height:5px;background:rgba(255,255,255,.75);border-radius:3px;margin:18px auto 0}
+</style>
+</head>
+<body>
+<div class="phone" id="phone">
+  <!-- Onboarding -->
+  <section class="screen active center" id="s-onboard">
+    <div class="app-icon">漢</div>
+    <h1>Hourly Kanji</h1>
+    <p class="sub" style="margin-top:12px;max-width:280px">Learn Japanese kanji effortlessly, one character at a time on your lockscreen.</p>
+    <div class="pills" id="level-pills">
+      <button class="pill active" data-level="N5">N5</button>
+      <button class="pill" data-level="N4">N4</button>
+      <button class="pill" data-level="N3">N3</button>
+      <button class="pill" data-level="N2">N2</button>
+      <button class="pill" data-level="N1">N1</button>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="to-home">Start Setup</button>
+  </section>
+
+  <!-- Home -->
+  <section class="screen" id="s-home">
+    <div class="topbar">
+      <button class="back" id="back-onboard">‹ Back</button>
+      <h2 style="font-size:18px">Hourly Kanji</h2>
+      <span class="badge" id="home-badge">N5 • Every 1h</span>
+    </div>
+    <div class="card">
+      <div style="text-align:center">
+        <div class="furigana">みず</div>
+        <div class="kanji-big">水</div>
+        <div class="meaning">Water</div>
+      </div>
+      <div class="reading-grid">
+        <div class="reading"><div class="label">ONYOMI</div><div class="val">スイ (Sui)</div></div>
+        <div class="reading"><div class="label">KUNYOMI</div><div class="val">みず (Mizu)</div></div>
+      </div>
+      <div class="countdown">Next Kanji in 31m</div>
+    </div>
+    <div class="card action-card" id="to-settings" role="button" tabindex="0">
+      <div>
+        <div class="title">Schedule &amp; Interval</div>
+        <div class="sub" style="font-size:12px;margin-top:4px">Rotation, fields, and lockscreen rules</div>
+      </div>
+      <div class="right">›</div>
+    </div>
+    <div class="spacer"></div>
+  </section>
+
+  <!-- Settings -->
+  <section class="screen" id="s-settings">
+    <div class="topbar">
+      <button class="back" id="back-home">‹ Back</button>
+      <h2 style="font-size:18px">Interval &amp; Display</h2>
+      <span style="width:44px"></span>
+    </div>
+    <div class="section-title">Change Kanji Every</div>
+    <div class="interval-grid" id="intervals">
+      <button class="interval" data-i="1">Every 1 Hour</button>
+      <button class="interval active" data-i="2">Every 2 Hours</button>
+      <button class="interval" data-i="3">Every 3 Hours</button>
+      <button class="interval" data-i="6">Every 6 Hours</button>
+    </div>
+    <div class="section-title">Lockscreen Fields</div>
+    <div class="card" style="padding:4px 20px">
+      <div class="toggle-row"><span>Furigana</span><div class="switch on" data-toggle></div></div>
+      <div class="toggle-row"><span>Onyomi &amp; Kunyomi</span><div class="switch on" data-toggle></div></div>
+      <div class="toggle-row"><span>English Meaning</span><div class="switch on" data-toggle></div></div>
+    </div>
+    <div class="spacer"></div>
+    <button class="btn" id="to-lock">Apply to Lockscreen</button>
+  </section>
+
+  <!-- Lockscreen -->
+  <section class="screen lock from-bottom" id="s-lock">
+    <div class="lock-bg"></div>
+    <div class="lock-content">
+      <div class="status"><span>5G</span><span>◉ ◍ ▮</span></div>
+      <div class="date">Thu, Dec 3</div>
+      <div class="clock">14:30</div>
+      <div class="widget">
+        <div class="w-kanji">水</div>
+        <div class="w-stack">
+          <div class="w-furigana">みず</div>
+          <div class="w-meaning">Water</div>
+          <div class="w-on">ON: スイ (Sui)</div>
+          <div class="w-kun">KUN: みず (Mizu)</div>
+        </div>
+      </div>
+      <div class="spacer"></div>
+      <button class="lock-back" id="back-settings">Back to Settings</button>
+      <div class="home-ind"></div>
+    </div>
+  </section>
+</div>
+<script>
+  const screens = {
+    onboard: document.getElementById('s-onboard'),
+    home: document.getElementById('s-home'),
+    settings: document.getElementById('s-settings'),
+    lock: document.getElementById('s-lock'),
+  };
+  let current = 'onboard';
+  let interval = 2;
+
+  function show(next, dir='left') {
+    if (next === current) return;
+    const cur = screens[current], nxt = screens[next];
+    cur.classList.remove('active');
+    if (dir === 'left') { cur.classList.add('exit-left'); setTimeout(()=>cur.classList.remove('exit-left'), 350); }
+    else { cur.style.transform=''; cur.style.opacity=''; }
+    nxt.classList.remove('exit-left','from-bottom');
+    if (dir === 'up') nxt.classList.add('from-bottom');
+    // force reflow for transition
+    void nxt.offsetWidth;
+    nxt.classList.add('active');
+    current = next;
+  }
+
+  // level pills
+  document.querySelectorAll('#level-pills .pill').forEach(p => p.addEventListener('click', () => {
+    document.querySelectorAll('#level-pills .pill').forEach(x=>x.classList.remove('active'));
+    p.classList.add('active');
+  }));
+
+  // onboarding -> home
+  document.getElementById('to-home').addEventListener('click', () => show('home','left'));
+  // home -> settings
+  document.getElementById('to-settings').addEventListener('click', () => show('settings','left'));
+  document.getElementById('to-settings').addEventListener('keydown', e => { if(e.key==='Enter'||e.key===' ') show('settings','left'); });
+  // home back
+  document.getElementById('back-onboard').addEventListener('click', () => show('onboard','right'));
+  // settings back
+  document.getElementById('back-home').addEventListener('click', () => show('home','right'));
+  // settings -> lock
+  document.getElementById('to-lock').addEventListener('click', () => show('lock','up'));
+  // lock -> settings
+  document.getElementById('back-settings').addEventListener('click', () => show('settings','right'));
+
+  // intervals
+  document.querySelectorAll('#intervals .interval').forEach(btn => btn.addEventListener('click', () => {
+    document.querySelectorAll('#intervals .interval').forEach(x=>x.classList.remove('active'));
+    btn.classList.add('active');
+    interval = btn.dataset.i;
+    document.getElementById('home-badge').textContent = 'N5 • Every ' + interval + 'h';
+  }));
+
+  // toggles
+  document.querySelectorAll('[data-toggle]').forEach(t => t.addEventListener('click', () => t.classList.toggle('on')));
+</script>
+</body>
+</html>
